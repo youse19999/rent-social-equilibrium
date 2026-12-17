@@ -7,6 +7,7 @@ import {Random} from '../src/core/random.js';
 import {networkStructure} from '../src/society/networkMetrics.js';
 import {monteCarlo} from '../src/analytics/monteCarlo.js';
 import {decide} from '../src/strategies/decisionEngine.js';
+import {classify} from '../src/analytics/societyClassifier.js';
 
 test('all network topologies and trait distributions create valid populations',()=>{
  for(const network of ['random','small-world','hub','distributed','faction']){
@@ -36,5 +37,8 @@ test('Monte Carlo uses actual independent seeded simulations',()=>{
  const r=monteCarlo({population:8,turnLimit:4},3,[1,2,3]);
  assert.equal(r.results.length,3);assert.equal(r.totalRent.n,3);
  assert.deepEqual(r,monteCarlo({population:8,turnLimit:4},3,[1,2,3]));
+});
+test('cooperation without gifts is not classified as collapse',()=>{
+ assert.equal(classify({population:10,totalRent:0,meanWealth:20,trust:.8,cooperation:1,exitDifference:0,qualityCorrelation:null,expulsionRate:0,giftShare:0}),'協力型');
 });
 
