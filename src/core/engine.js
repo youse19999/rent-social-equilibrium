@@ -14,7 +14,7 @@ import {interact} from '../society/relationship.js';
 import {updateTrust} from '../society/trust.js';
 import {updateReputation} from '../society/reputation.js';
 import {updatePower} from '../society/power.js';
-import {formCoalition,pruneCoalitions} from '../society/coalition.js';
+import {formCoalition,pruneCoalitions,updateCoalitions} from '../society/coalition.js';
 import {voteChoice,makeVote,tally} from '../society/voting.js';
 import {expel} from '../society/expulsion.js';
 import {sanction} from '../society/sanction.js';
@@ -183,6 +183,7 @@ export class Engine {
   for(const a of s.agents.filter(x=>x.status==='active')){
    const cost=consume(a,s.config);s.ledger.consumed+=cost.paid;s.ledger.decayed+=cost.decay;
    updateTrust(a,['gift','cooperate','mediate'].includes(a.lastAction)?1:0,a.lastAction==='defect'?1:0);
+   a.autonomy=Math.max(0,Math.min(1,a.autonomy+(a.restrictedUntil>s.turn?-.05:a.wealth<1?-.02:.005)));
    updateReputation(a);updatePower(a,a.lastAction==='coalition'?.01:-.001);
   }
   for(const {a,b,d} of plans){
@@ -202,7 +203,7 @@ export class Engine {
    const options=s.communities.filter(c=>c.status==='active'&&c.id!==a.community&&c.minTrust<=a.trust);
    if(options.length&&s.r.next()<a.traits.foresight*.1)emit(migrate(s,a,s.r.pick(options)));
   }
-  s.network.decay();if(s.turn%5===0)s.network.prune();pruneCoalitions(s);updateWorld(s);
+  s.network.decay();if(s.turn%5===0)s.network.prune();pruneCoalitions(s);for(const e of updateCoalitions(s))emit(e);updateWorld(s);
   s.events.push(...events);if(s.events.length>s.config.historyLimit*20)s.events.splice(0,s.events.length-s.config.historyLimit*20);
   if(s.turn%s.config.statsEvery===0){const m=statistics(s,events);m.classification=classify(m);s.stats.push(m);if(s.stats.length>s.config.historyLimit)s.stats.shift()}
   s.ended=s.turn>=s.config.turnLimit;validate(s);this.bus.emit({turn:s.turn,events,stats:s.stats.at(-1)});return true;

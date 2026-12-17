@@ -11,6 +11,7 @@ const page=await browser.newPage(device??{viewport:{width:1440,height:1000}});
 const errors=[];page.on('pageerror',e=>errors.push(e.message));
 try{
  await page.goto(process.env.TEST_URL??'http://127.0.0.1:8080/');
+ if(await page.locator('#titleScreen').isVisible())await page.locator('#titleStart').click();
  await page.waitForFunction(()=>document.querySelector('#status').textContent==='準備完了');
  await page.locator('#step').click();
  await page.waitForFunction(()=>document.querySelector('#turn').textContent==='0001');
@@ -28,7 +29,7 @@ try{
  await page.locator('#load').click();
  await page.waitForFunction(()=>document.querySelector('#turn').textContent==='0002');
  await page.locator('#mode').selectOption('observer');
- await page.locator('#help').click();assert.equal(await page.locator('dialog').isVisible(),true);await page.locator('#close').click();
+ await page.locator('#help').click();assert.equal(await page.locator('#guide').isVisible(),true);await page.locator('#close').click();
  await page.locator('#speed').selectOption('fast');await page.locator('#play').click();
  await page.waitForFunction(()=>Number(document.querySelector('#turn').textContent)>=20,{},{timeout:60000});
  await page.locator('#play').click();

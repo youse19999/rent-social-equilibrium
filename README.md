@@ -43,6 +43,7 @@ npm run test:browser
 - [仕様と数理モデル](GAME_SPEC.md)
 - [原案の全フェーズ](ROADMAP.md)
 - [検証記録](VALIDATION_REPORT.md)
+- [全フェーズの実装対応](PHASE_AUDIT.md)
 - [負荷計測](BENCHMARK.md)
 - [運用手順](OPERATIONS.md)
 
