@@ -79,6 +79,7 @@ export class Engine {
    const ctx={target:b,trust,last:b?.lastAction??'cooperate',majority,communityTrust:a.trust,perceived:b?observe(a,b,s.config,s.r):0,policy:communities.get(a.community)?.policy};
    let d=decide(a,ctx,s.r,manual);
    if(s.config.forcedGift&&!manual&&b)d.action={type:'gift',amount:1};
+   if(s.config.sustainGifts&&!manual&&b&&a.lastAction==='gift')d.action={type:'gift',amount:1};
    if(a.customStrategy&&!manual){d={id:'custom',action:customDecision(a.customStrategy,a,ctx),candidates:[]}}
    else if(isHuman(s,a.id)&&!manual)d={id:'human',action:{type:'wait'},candidates:[]};
    plans.push({a,b,d,ctx});

@@ -8,7 +8,7 @@ import {appeal} from '../society/appeal.js';
 import {makeVote,voteChoice} from '../society/voting.js';
 import {run} from '../analytics/experiment.js';
 import {restore} from './gameState.js';
-import {configOf} from '../../config/defaults.js';
+import {intervene} from '../analytics/counterfactual.js';
 import {validateRules} from '../strategies/custom.js';
 import {networkMetrics,networkStructure} from '../society/networkMetrics.js';
 import {rank} from '../society/status.js';
@@ -40,7 +40,7 @@ self.onmessage=({data:d})=>{try{let result;switch(d.type){
  case 'policy':{const s=engine.state,c=s.communities.find(c=>c.id===d.community);if(!c)throw Error('Unknown community');const votes=s.agents.filter(a=>a.status==='active'&&a.community===c.id).map(a=>makeVote(a,policyPreference(a,c,d.proposal)));const {passed}=tallyPolicy(votes,c.policy,c.threshold);amend(c,d.proposal,passed);s.events.push({turn:s.turn,type:'制度変更',passed});break}
  case 'appeal':{const s=engine.state,a=s.agents[d.agent],c=s.communities.find(c=>c.id===a?.expelledFrom);if(!c)throw Error('No appeal');const votes=s.agents.filter(v=>v.status==='active'&&v.community===c.id).map(v=>makeVote(v,voteChoice(v,a,{trust:s.network.get(v.id,a.id).trust})));const e=appeal(s,a,c,votes);if(e)s.events.push({...e,turn:s.turn});break}
  case 'batch':result=monteCarlo(d.config,d.turns,d.seeds);self.postMessage({id:d.id,result});return;
- case 'experiment':{const initial=d.json?restore(d.json):scenarioState(d.scenario??'Sandbox',d.config);if(d.json&&d.config)initial.config=configOf({...initial.config,...d.config});const s=run(initial,d.turns);result=s.stats.at(-1)??{};self.postMessage({id:d.id,result});return}
+ case 'experiment':{const initial=d.json?restore(d.json):scenarioState(d.scenario??'Sandbox',d.config);if(d.json&&d.config)intervene(initial,d.config);const s=run(initial,d.turns);result=s.stats.at(-1)??{};self.postMessage({id:d.id,result});return}
  default:throw Error('Unknown command')
  }self.postMessage({id:d.id,result,view:view(d.selected)})
  }catch(e){self.postMessage({id:d.id,error:String(e.stack??e)})}};
