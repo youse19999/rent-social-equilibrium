@@ -1,0 +1,2 @@
+import {tally} from './voting.js';
+export function expel(s,c,target,votes){const result=tally(votes,c.policy,c.threshold);if(!s.config.expulsion||!result.passed||target.status!=='active'||target.community!==c.id)return null;target.status='expelled';target.exitHistory.push({turn:s.turn,reason:'expelled',community:c.id});target.expelledFrom=c.id;return {type:'expulsion',target:target.id,community:c.id,votes:result}}

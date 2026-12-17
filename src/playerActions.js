@@ -1,0 +1,2 @@
+import {actions} from './player.js';
+export function submit(engine,id,type,options={}){if(!actions.includes(type))throw Error('Unknown action');const a=engine.state.agents[id];if(!a||a.status!=='active'&&!(a.status==='exited'&&['found','migrate'].includes(type)))throw Error('Player inactive');if(options.target!==undefined&&(!Number.isInteger(options.target)||!engine.state.agents[options.target]))throw Error('Invalid target');engine.queue(id,{type,...options})}

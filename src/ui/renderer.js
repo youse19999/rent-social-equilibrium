@@ -1,0 +1,63 @@
+import {parallelExperiments} from '../analytics/parallel.js';
+import {threshold} from '../analytics/threshold.js';
+import {dashboard,format} from './dashboard.js';
+import {chart,bars} from './charts.js';
+import {NetworkView} from './networkView.js';
+import {inspect} from './inspector.js';
+import {scenarios} from '../scenario.js';
+import {actions} from '../player.js';
+import {csv,download} from '../storage/export.js';
+import {localSave,localLoad,indexedSave,indexedLoad} from '../storage/storage.js';
+const $=id=>document.getElementById(id);
+const worker=new Worker(new URL('../core/worker.js',import.meta.url),{type:'module'});
+let seq=0,view=null,selected=0,running=false,timer=null,busy=false,lastDraw=0;
+const pending=new Map();
+function status(t){$('status').textContent=t}
+function request(type,extra={}){return new Promise((resolve,reject)=>{const id=++seq;pending.set(id,{resolve,reject});worker.postMessage({id,type,selected,...extra})})}
+worker.onmessage=({data:d})=>{const p=pending.get(d.id);if(!p)return;pending.delete(d.id);if(d.error){p.reject(Error(d.error));return}if(d.view){view=d.view;render()}p.resolve(d.result)};
+worker.onerror=e=>{status('実行エラー');for(const p of pending.values())p.reject(Error(e.message));pending.clear();pause()};
+const guard=fn=>async()=>{try{await fn()}catch(e){status('エラー');$('result').textContent=e.message;console.error(e)}};
+const map=new NetworkView($('network'),id=>{selected=id;$('selected').textContent='#'+String(id).padStart(3,'0');guard(()=>request('inspect'))()});
+const colors={totalRent:'#69dfc1',trust:'#55b6c8',population:'#b197fc',meanWealth:'#f6bf68',cooperation:'#69dfc1'};
+function draw(){if(!view)return;map.draw(view,selected,$('layer').value);const key=$('series').value;chart($('chart'),view.stats,[{key,color:colors[key]}])}
+function render(){if(!view)return;const m=view.stats.at(-1);$('turn').textContent=String(view.turn).padStart(4,'0');dashboard($('metrics'),view);bars($('bars'),m?.strategies);const mode=$('mode').value;let agent=view.inspector;if(mode!=='observer'&&mode!=='sandbox'&&selected!==Number($('playerId').value)){const a=view.agents.find(a=>a.id===selected);agent=a?{...a,wealth:undefined,contribution:undefined,lastAction:undefined,strategy:'非公開',trust:undefined}:null}inspect($('inspector'),agent);
+ const events=$('events');events.replaceChildren();for(const e of [...view.events].reverse().slice(0,45)){const row=document.createElement('div');row.className='event';const t=document.createElement('time');t.textContent=String(e.turn).padStart(4,'0');const text=document.createElement('span');text.textContent=e.type+' · '+[e.from!==undefined?'#'+e.from:'',e.to!==undefined?'#'+e.to:'',e.target!==undefined?'#'+e.target:'',e.agent!==undefined?'#'+e.agent:'',e.amount!==undefined?format(e.amount):''].filter(Boolean).join(' → ');row.append(t,text);events.append(row)}
+ const frames=$('frames'),old=frames.value;frames.replaceChildren(...view.frames.map(t=>new Option(String(t),String(t))));if(view.frames.map(String).includes(old))frames.value=old;
+ const ballots=$('ballots');ballots.replaceChildren();for(const p of view.proposals??[]){const line=document.createElement('p');line.textContent='投票中 · 提案 #'+p.id+' / 対象 #'+p.target;ballots.append(line)}
+ const now=performance.now();if(now-lastDraw>40||!running){draw();lastDraw=now}if(view.ended){pause();status('終了')}else status(running?'実行中 · '+(m?.classification??'観測中'):'準備完了')}
+function pause(){running=false;clearTimeout(timer);$('play').textContent='▶ 開始'}
+async function tick(){if(!running||busy)return;busy=true;try{const speed=$('speed').value;await request('step',{count:speed==='fast'?20:1});if(view?.turn%50===0){const json=await request('save');try{await indexedSave('auto',json)}catch{}}}catch(e){pause();status(e.message)}finally{busy=false;if(running)timer=setTimeout(tick,$('speed').value==='fast'?0:1000/Number($('speed').value))}}
+$('play').onclick=guard(async()=>{if(running){pause();status('一時停止');return}if(view?.ended)return;running=true;$('play').textContent='Ⅱ 一時停止';await tick()});
+$('step').onclick=guard(async()=>{pause();await request('step')});
+$('reset').onclick=guard(async()=>{pause();await request('init',{scenario:$('scenario').value,config:settings()})});
+function settings(){return {seed:Number($('seed').value),population:Number($('population').value),precision:Number($('precision').value),giftRate:Number($('giftRate').value),maintenance:Number($('maintenance').value)}}
+$('apply').onclick=$('reset').onclick;
+for(const name of Object.keys(scenarios))$('scenario').add(new Option(name,name));$('scenario').value='Sandbox';
+function describe(){$('description').textContent=scenarios[$('scenario').value].description}
+$('scenario').onchange=()=>{describe();const preset=scenarios[$('scenario').value];for(const [key,fallback] of Object.entries({precision:.8,giftRate:.25,maintenance:2}))$(key).value=preset[key]??fallback};describe();
+$('speed').onchange=()=>{if(running){clearTimeout(timer);timer=setTimeout(tick,0)}};
+$('layer').onchange=draw;$('series').onchange=draw;window.addEventListener('resize',draw);
+async function changeMode(){const mode=$('mode').value;$('playerPanel').hidden=['observer','sandbox'].includes(mode);$('designer').hidden=mode!=='designer';await request('mode',{mode,player:Number($('playerId').value)});render()}
+$('mode').onchange=guard(changeMode);$('playerId').onchange=guard(changeMode);
+for(const a of actions)$('action').add(new Option(({gift:'贈与',cooperate:'協力',defect:'非協力',negotiate:'交渉',limit:'提供制限',sanction:'制裁・警告',mediate:'調停',coalition:'連合形成',propose:'追放提案',vote:'投票',exit:'退出',migrate:'移住',found:'共同体設立'})[a],a));
+$('send').onclick=guard(async()=>{await request('action',{player:Number($('playerId').value),action:$('action').value,options:{target:Number($('targetId').value),amount:Number($('amount').value),community:Number($('community').value),choice:$('choice').value,anonymous:$('giftVisibility').value==='anonymous',public:$('giftVisibility').value==='group',kind:$('sanctionKind').value}});status('行動を予約しました')});
+$('appeal').onclick=guard(async()=>{await request('appeal',{agent:Number($('playerId').value)});status('異議を審査しました')});
+$('amend').onclick=guard(async()=>{await request('policy',{community:Number($('community').value),proposal:{policy:$('policy').value}});status('制度変更を採決しました')});
+let saved=null;
+$('save').onclick=guard(async()=>{saved=await request('save');await indexedSave('manual',saved);try{localSave('manual',saved)}catch{}status('保存しました')});
+$('load').onclick=guard(async()=>{pause();const json=await indexedLoad('manual')??localLoad('manual')??saved;if(!json)throw Error('保存データがありません');await request('load',{json});status('復元しました')});
+$('json').onclick=guard(async()=>download('rent-state.json',await request('save'),'application/json'));
+$('import').onclick=()=>$('file').click();
+$('file').onchange=guard(async()=>{const f=$('file').files[0];if(f){pause();await request('load',{json:await f.text()});$('file').value=''}});
+$('csv').onclick=guard(async()=>download('rent-statistics.csv',csv(view.stats),'text/csv;charset=utf-8'));
+$('rewind').onclick=guard(async()=>{pause();await request('replay',{turn:Number($('frames').value)});status('過去の状態から分岐しました')});
+async function compare(jobs,label){status('実験中');const results=await parallelExperiments(jobs);$('result').textContent=JSON.stringify({説明:label,結果:results.map((m,i)=>({条件:jobs[i].label??jobs[i].config,ターン:m.turn,レント:m.totalRent,信用:m.trust,人口:m.population,選択圧:m.exitDifference,多様性:m.normalizedDiversity}))},null,2);status('実験完了')}
+$('batch').onclick=guard(()=>compare(Array.from({length:5},(_,i)=>({config:{...settings(),seed:settings().seed+i},turns:50})),'50ターン・5シード'));
+$('sweep').onclick=guard(()=>{const key=$('sweepKey').value,values=key==='maintenance'?[0,2,4,6,8]:[0,.25,.5,.75,1];return compare(values.map(v=>({config:{...settings(),[key]:v},turns:50,label:{[key]:v}})),'50ターン・同一シード')});
+$('counter').onclick=guard(async()=>{const json=await request('save');return compare([{label:'現行',config:{},json,turns:30},{label:'追放なし',config:{expulsion:false},json,turns:30},{label:'情報精度100%',config:{precision:1},json,turns:30},{label:'贈与率維持・学習なし',config:{learning:false},json,turns:30}],'現在状態から30ターン分岐')});
+for(const [key,val] of Object.entries({k:4,d:1,m:1,eA:0,eF:0,beta:1,gamma:1})){const label=document.createElement('label');label.textContent=key;const input=document.createElement('input');input.type='number';input.step='any';input.value=val;input.id='th-'+key;label.append(input);$('thresholdInputs').append(label);input.oninput=thresholdDisplay}
+function thresholdDisplay(){const values=Object.fromEntries(['k','d','m','eA','eF','beta','gamma'].map(k=>[k,Number($('th-'+k).value)]));const t=threshold(values);$('thresholdResult').textContent='信用の臨界点 T* = '+(t===null?'定義不可':t.toFixed(3))}thresholdDisplay();
+$('help').onclick=()=>$('guide').showModal();$('close').onclick=()=>$('guide').close();
+guard(()=>request('init',{scenario:'Sandbox',config:settings()}))();
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(console.warn);
+

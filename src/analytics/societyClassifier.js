@@ -1,0 +1,1 @@
+export function classify(m){if(!m.population||m.totalRent<=0)return '崩壊';if(m.exitDifference>.2&&m.qualityCorrelation!==null&&m.qualityCorrelation<.2)return '逆選択進行';if(m.exitDifference>.3&&m.cooperation<.3)return 'レモン市場型';if(m.expulsionRate>.15)return '排他型';if(m.cooperation>.65)return '協力型';if(m.giftShare>.4)return '贈与型';if(m.cooperation<.2)return 'フリーライダー型';return '依存型'}

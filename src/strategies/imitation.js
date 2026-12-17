@@ -1,0 +1,1 @@
+export function imitate(peers){const scores=new Map();for(const p of peers){const v=scores.get(p.strategy)??[0,0];v[0]+=p.lastReward??0;v[1]++;scores.set(p.strategy,v)}return [...scores].sort((a,b)=>b[1][0]/b[1][1]-a[1][0]/a[1][1])[0]?.[0]}

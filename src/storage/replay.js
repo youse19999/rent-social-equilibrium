@@ -1,0 +1,2 @@
+import {snapshot,restore} from '../core/gameState.js';
+export class Replay {constructor(limit=100){this.limit=limit;this.frames=new Map()} record(s){this.frames.set(s.turn,snapshot(s));while(this.frames.size>this.limit)this.frames.delete(this.frames.keys().next().value)} at(turn){if(!this.frames.has(turn))throw Error('Frame unavailable');return restore(this.frames.get(turn))} branch(turn){return this.at(turn)}}

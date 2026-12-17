@@ -1,0 +1,1 @@
+export function interact(network,a,b,kind){const effects={gift:{trust:.035,affinity:.04},cooperate:{trust:.05,affinity:.04},defect:{trust:-.09,conflict:.08},mediate:{trust:.03,conflict:-.1},sanction:{trust:-.05,conflict:.07}};network.change(b,a,effects[kind]??{});network.change(a,b,{affinity:(kind==='defect'?-.04:.01)})}

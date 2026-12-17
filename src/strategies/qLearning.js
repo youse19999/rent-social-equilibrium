@@ -1,0 +1,1 @@
+export function updateQ(a,state,action,reward,next,rate=.2,gamma=.9){const key=state+'|'+action;const old=a.q[key]??0;const best=Math.max(0,...Object.entries(a.q).filter(([k])=>k.startsWith(next+'|')).map(([,v])=>v));a.q[key]=old+rate*(reward+gamma*best-old);return a.q[key]}

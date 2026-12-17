@@ -1,0 +1,2 @@
+export function formCoalition(state,ids,reason='mutual'){ids=[...new Set(ids)].filter(id=>state.agents[id]?.status==='active');if(ids.length<2)return null;const existing=state.coalitions.find(c=>ids.every(i=>c.members.includes(i)));if(existing)return existing;const c={id:state.nextCoalition++,members:ids,reason,formed:state.turn};state.coalitions.push(c);return c}
+export function pruneCoalitions(s){for(const c of s.coalitions)c.members=c.members.filter(id=>s.agents[id]?.status==='active');s.coalitions=s.coalitions.filter(c=>c.members.length>=2)}
