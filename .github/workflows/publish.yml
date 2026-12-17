@@ -8,11 +8,17 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        include:
+          - { os: ubuntu-24.04, browser: chromium, device: "" }
+          - { os: ubuntu-24.04, browser: firefox, device: "" }
+          - { os: ubuntu-24.04, browser: webkit, device: "" }
+          - { os: ubuntu-24.04, browser: chromium, device: "Pixel 7" }
+          - { os: ubuntu-24.04, browser: webkit, device: "iPhone 13" }
+          - { os: windows-2025, browser: edge, device: "" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,13 +28,18 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: |
+      - if: matrix.browser != 'edge'
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - if: matrix.browser == 'edge'
+        run: npx playwright install msedge
+      - shell: bash
+        run: |
           npm start > server.log 2>&1 &
-          npx --yes wait-on http://127.0.0.1:8080
+          for i in {1..30}; do curl -fsS http://127.0.0.1:8080/ > /dev/null && break; sleep 1; done
           npm run test:browser
         env:
           BROWSER_ENGINE: ${{ matrix.browser }}
+          TEST_DEVICE: ${{ matrix.device }}
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: test
@@ -52,4 +63,3 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
-

@@ -1,1 +1,1 @@
-export function community(id,turn,config={}){return {id,formed:turn,status:'active',stage:'成立',policy:config.policy??'majority',distribution:config.distribution??'equal',threshold:config.threshold??.5,minTrust:config.minTrust??0,treasury:0}}
+export function community(id,turn,config={}){return {id,formed:turn,status:'active',stage:'成立',policy:config.policy??'majority',distribution:config.distribution??'equal',ballotVisibility:config.ballotVisibility??'anonymous',threshold:config.threshold??.5,minTrust:config.minTrust??0,treasury:0}}

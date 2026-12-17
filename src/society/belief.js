@@ -1,1 +1,1 @@
-export function updateBelief(a,id,success){const b=a.belief[id]??{alpha:1,beta:1};if(success)b.alpha++;else b.beta++;a.belief[id]=b;return b.alpha/(b.alpha+b.beta)}
+export function updateBelief(a,id,success){const b=a.belief[id]??{alpha:1,beta:1};if(success)b.alpha++;else b.beta++;a.belief[id]=b;const keys=Object.keys(a.belief);if(keys.length>128)delete a.belief[keys[0]];return b.alpha/(b.alpha+b.beta)}

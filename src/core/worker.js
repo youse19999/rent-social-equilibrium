@@ -9,6 +9,7 @@ import {makeVote,voteChoice} from '../society/voting.js';
 import {run} from '../analytics/experiment.js';
 import {restore} from './gameState.js';
 import {configOf} from '../../config/defaults.js';
+import {validateRules} from '../strategies/custom.js';
 let engine=new Engine(scenarioState()),replay=new Replay(30),mode='observer',player=0;
 replay.record(engine.state);
 function view(selected){
@@ -17,12 +18,15 @@ function view(selected){
  const inspected=s.agents[selected];
  const inspector=omniscient||selected===s.player?inspected:agents[selected];
  const edges=[...s.network.edges].filter(([k])=>omniscient||k.split(':').map(Number).includes(s.player)).map(([k,v])=>[...k.split(':').map(Number),v.trust]);
- const events=s.events.slice(-100).map(e=>!omniscient&&e.anonymous&&e.from!==s.player&&e.to!==s.player?{type:'gift',turn:e.turn,amount:e.amount,anonymous:true}:e);
- return {turn:s.turn,ended:s.ended,config:s.config,stats:s.stats.slice(-300),events,communities:s.communities,coalitions:s.coalitions,proposals:(s.proposals??[]).filter(p=>p.status==='open'),agents,edges,inspector,frames:[...replay.frames.keys()],ledger:s.ledger}
+ const events=s.events.slice(-100).filter(e=>omniscient||e.type!=='strategy'||e.agent===s.player).map(e=>!omniscient&&e.anonymous&&e.from!==s.player&&e.to!==s.player?{type:'gift',turn:e.turn,amount:e.amount,anonymous:true}:e);
+ const proposals=(s.proposals??[]).filter(p=>p.status==='open').map(p=>omniscient||s.communities.find(c=>c.id===p.community)?.ballotVisibility==='public'?p:{...p,votes:{[s.player]:p.votes[s.player]}});
+ const offers=(s.offers??[]).filter(o=>o.status==='open'&&(omniscient||o.from===s.player||o.to===s.player));
+ return {turn:s.turn,ended:s.ended,config:s.config,stats:s.stats.slice(-300),events,communities:s.communities,coalitions:s.coalitions,proposals,offers,agents,edges,inspector,frames:[...replay.frames.keys()],ledger:s.ledger}
 }
 self.onmessage=({data:d})=>{try{let result;switch(d.type){
  case 'init':engine=new Engine(scenarioState(d.scenario,d.config));engine.state.player=['participant','founder','designer'].includes(mode)?player:null;replay=new Replay(30);replay.record(engine.state);break;
  case 'mode':mode=d.mode;player=d.player;engine.state.player=['participant','founder','designer'].includes(mode)?player:null;break;
+ case 'custom':{const a=engine.state.agents[d.player];if(!a)throw Error('Unknown agent');if(d.enabled)a.customStrategy=validateRules(d.rules);else delete a.customStrategy;break}
  case 'step':for(let i=0;i<Math.min(10000,d.count??1);i++){if(!engine.step())break;if(i===(d.count??1)-1||engine.state.turn%10===0)replay.record(engine.state)}break;
  case 'action':submit(engine,d.player,d.action,d.options);break;
  case 'save':result=engine.save();break;

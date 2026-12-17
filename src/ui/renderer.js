@@ -1,3 +1,4 @@
+import {setupMultiplayer} from './multiplayer.js';
 import {parallelExperiments} from '../analytics/parallel.js';
 import {threshold} from '../analytics/threshold.js';
 import {dashboard,format} from './dashboard.js';
@@ -24,6 +25,7 @@ function render(){if(!view)return;const m=view.stats.at(-1);$('turn').textConten
  const events=$('events');events.replaceChildren();for(const e of [...view.events].reverse().slice(0,45)){const row=document.createElement('div');row.className='event';const t=document.createElement('time');t.textContent=String(e.turn).padStart(4,'0');const text=document.createElement('span');text.textContent=e.type+' · '+[e.from!==undefined?'#'+e.from:'',e.to!==undefined?'#'+e.to:'',e.target!==undefined?'#'+e.target:'',e.agent!==undefined?'#'+e.agent:'',e.amount!==undefined?format(e.amount):''].filter(Boolean).join(' → ');row.append(t,text);events.append(row)}
  const frames=$('frames'),old=frames.value;frames.replaceChildren(...view.frames.map(t=>new Option(String(t),String(t))));if(view.frames.map(String).includes(old))frames.value=old;
  const ballots=$('ballots');ballots.replaceChildren();for(const p of view.proposals??[]){const line=document.createElement('p');line.textContent='投票中 · 提案 #'+p.id+' / 対象 #'+p.target;ballots.append(line)}
+ for(const o of view.offers??[]){const line=document.createElement('p');line.textContent='交換提案 · #'+o.from+' → #'+o.to+' / '+format(o.amount)+' 対価 '+format(o.price);ballots.append(line)}
  const now=performance.now();if(now-lastDraw>40||!running){draw();lastDraw=now}if(view.ended){pause();status('終了')}else status(running?'実行中 · '+(m?.classification??'観測中'):'準備完了')}
 function pause(){running=false;clearTimeout(timer);$('play').textContent='▶ 開始'}
 async function tick(){if(!running||busy)return;busy=true;try{const speed=$('speed').value;await request('step',{count:speed==='fast'?20:1});if(view?.turn%50===0){const json=await request('save');try{await indexedSave('auto',json)}catch{}}}catch(e){pause();status(e.message)}finally{busy=false;if(running)timer=setTimeout(tick,$('speed').value==='fast'?0:1000/Number($('speed').value))}}
@@ -39,10 +41,10 @@ $('speed').onchange=()=>{if(running){clearTimeout(timer);timer=setTimeout(tick,0
 $('layer').onchange=draw;$('series').onchange=draw;window.addEventListener('resize',draw);
 async function changeMode(){const mode=$('mode').value;$('playerPanel').hidden=['observer','sandbox'].includes(mode);$('designer').hidden=mode!=='designer';await request('mode',{mode,player:Number($('playerId').value)});render()}
 $('mode').onchange=guard(changeMode);$('playerId').onchange=guard(changeMode);
-for(const a of actions)$('action').add(new Option(({gift:'贈与',cooperate:'協力',defect:'非協力',negotiate:'交渉',limit:'提供制限',sanction:'制裁・警告',mediate:'調停',coalition:'連合形成',propose:'追放提案',vote:'投票',exit:'退出',migrate:'移住',found:'共同体設立'})[a],a));
-$('send').onclick=guard(async()=>{await request('action',{player:Number($('playerId').value),action:$('action').value,options:{target:Number($('targetId').value),amount:Number($('amount').value),community:Number($('community').value),choice:$('choice').value,anonymous:$('giftVisibility').value==='anonymous',public:$('giftVisibility').value==='group',kind:$('sanctionKind').value}});status('行動を予約しました')});
+for(const a of actions)$('action').add(new Option(({gift:'贈与',cooperate:'協力',defect:'非協力',negotiate:'交換を提案',accept:'交換を承諾',reject:'交換を拒否',limit:'提供制限',sanction:'制裁・警告',mediate:'調停',coalition:'連合形成',propose:'追放提案',vote:'投票',exit:'退出',migrate:'移住',found:'共同体設立'})[a],a));
+$('send').onclick=guard(async()=>{await request('action',{player:Number($('playerId').value),action:$('action').value,options:{target:Number($('targetId').value),amount:Number($('amount').value),community:Number($('community').value),choice:$('choice').value,anonymous:$('giftVisibility').value==='anonymous',public:$('giftVisibility').value==='group',kind:$('sanctionKind').value,price:Number($('price').value)}});status('行動を予約しました')});
 $('appeal').onclick=guard(async()=>{await request('appeal',{agent:Number($('playerId').value)});status('異議を審査しました')});
-$('amend').onclick=guard(async()=>{await request('policy',{community:Number($('community').value),proposal:{policy:$('policy').value}});status('制度変更を採決しました')});
+$('amend').onclick=guard(async()=>{await request('policy',{community:Number($('community').value),proposal:{policy:$('policy').value,distribution:$('distribution').value,ballotVisibility:$('visibility').value,minTrust:Number($('minTrust').value)}});status('制度変更を採決しました')});
 let saved=null;
 $('save').onclick=guard(async()=>{saved=await request('save');await indexedSave('manual',saved);try{localSave('manual',saved)}catch{}status('保存しました')});
 $('load').onclick=guard(async()=>{pause();const json=await indexedLoad('manual')??localLoad('manual')??saved;if(!json)throw Error('保存データがありません');await request('load',{json});status('復元しました')});
@@ -61,3 +63,5 @@ $('help').onclick=()=>$('guide').showModal();$('close').onclick=()=>$('guide').c
 guard(()=>request('init',{scenario:'Sandbox',config:settings()}))();
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(console.warn);
 
+
+setupMultiplayer(request);

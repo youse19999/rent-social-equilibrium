@@ -12,7 +12,7 @@ function icon(n){const raw=Buffer.alloc((n*4+1)*n);const pts=[[43,132],[96,47],[
 mkdirSync('assets',{recursive:true});for(const n of [192,512])writeFileSync('assets/icon-'+n+'.png',icon(n));
 const manifest=JSON.parse(readFileSync('manifest.webmanifest','utf8'));manifest.icons=[192,512].map(n=>({src:'./assets/icon-'+n+'.png',sizes:n+'x'+n,type:'image/png',purpose:'any'}));writeFileSync('manifest.webmanifest',JSON.stringify(manifest,null,2));
 function walk(dir){return readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(dir,e.name)):[path.join(dir,e.name).replaceAll('\\','/')])}
-const files=['index.html','manifest.webmanifest',...walk('src'),...walk('config'),...walk('css'),...walk('assets')];
+const files=['index.html','manifest.webmanifest',...walk('src').filter(f=>!f.startsWith('src/multiplayer/')),...walk('config'),...walk('css'),...walk('assets')];
 const hash=createHash('sha256');for(const f of files)hash.update(readFileSync(f));const version=hash.digest('hex').slice(0,12);
 const sw=`const CACHE='rent-${version}';const FILES=${JSON.stringify(files.map(f=>'./'+f))};
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));

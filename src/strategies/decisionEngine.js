@@ -7,7 +7,9 @@ export function decide(a,context,r,manual){
    &&!(['S04','S08'].includes(id)&&a.principles.includes('noExploit'))
    &&!(x.type==='gift'&&a.wealth<1)
    &&!(!context.target&&['gift','cooperate','sanction','mediate','coalition'].includes(x.type)))
-  .map(c=>({...c,...evaluate(a,c.action,context)}));
+  .map(c=>{const evaluation=evaluate(a,c.action,context),key=(context.trust>.5?'high':'low')+'|'+c.id;
+   if(a.learningMode==='q')evaluation.score+=a.q[key]??0;
+   return {...c,...evaluation}});
  let chosen=candidates[0],mode=a.decisionMode??'habit';
  if(mode==='max'&&candidates.length)chosen=candidates.reduce((x,y)=>x.score>=y.score?x:y);
  if(mode==='threshold')chosen=candidates.find(c=>c.score>=1)??chosen;

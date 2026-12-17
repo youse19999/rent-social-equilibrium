@@ -1,12 +1,13 @@
-import {chromium,firefox,webkit} from 'playwright';
+import {chromium,firefox,webkit,devices} from 'playwright';
 import {existsSync,mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const engine=process.env.BROWSER_ENGINE??'chromium';
 const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
 const edge='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const executablePath=process.env.BROWSER_PATH??(engine==='chromium'?(existsSync(chrome)?chrome:existsSync(edge)?edge:undefined):undefined);
-const browser=await ({chromium,firefox,webkit})[engine].launch({headless:true,...(executablePath?{executablePath}:{})});
-const page=await browser.newPage({viewport:{width:1440,height:1000}});
+const browser=await ({chromium,firefox,webkit,edge:chromium})[engine].launch({headless:true,...(engine==='edge'?{channel:'msedge'}:executablePath?{executablePath}:{})});
+const device=process.env.TEST_DEVICE?devices[process.env.TEST_DEVICE]:null;
+const page=await browser.newPage(device??{viewport:{width:1440,height:1000}});
 const errors=[];page.on('pageerror',e=>errors.push(e.message));
 try{
  await page.goto(process.env.TEST_URL??'http://127.0.0.1:8080/');
@@ -31,6 +32,14 @@ try{
  await page.locator('#speed').selectOption('fast');await page.locator('#play').click();
  await page.waitForFunction(()=>Number(document.querySelector('#turn').textContent)>=20,{},{timeout:60000});
  await page.locator('#play').click();
+ if(!process.env.TEST_STATIC){
+  await page.getByText('オンライン共同体',{exact:true}).click();
+  await page.locator('#roomCreate').click();
+  await page.waitForFunction(()=>document.querySelector('#remoteState').textContent.includes('TURN'),{},{timeout:15000});
+  await page.locator('#remoteSend').click();
+  await page.waitForFunction(()=>document.querySelector('#remoteStatus').textContent.includes('予約'));
+  await page.locator('#roomLeave').click();
+ }
  await page.locator('#sweep').click();
  await page.waitForFunction(()=>document.querySelector('#result').textContent.includes('結果'),{},{timeout:120000});
  await page.locator('#counter').click();

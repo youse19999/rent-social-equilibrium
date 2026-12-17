@@ -3,7 +3,9 @@ import {clamp} from '../core/random.js';
 export function observe(observer,target,config,r){
  if(observer.id===target.id)return target.contribution;
  const noise=(r.next()*2-1)*config.noise*(1-config.precision)*(1-observer.traits.perception)*20;
- return Math.max(0,config.precision*target.contribution+(1-config.precision)*target.claimed+noise);
+ const report=observer.belief['report:'+target.id];
+ const claim=report?target.claimed*(1-report.confidence*.25)+report.value*report.confidence*.25:target.claimed;
+ return Math.max(0,config.precision*target.contribution+(1-config.precision)*claim+noise);
 }
 export function report(state,source,target,value){state.messages.push({source,target,value,deliver:state.turn+1})}
 export function deliver(state){
@@ -13,6 +15,7 @@ export function deliver(state){
   const weight=state.network.get(observer.id,source.id).trust;
   b.value=b.value*(1-weight)+m.value*weight;b.confidence=clamp(b.confidence+.1*weight);
   observer.belief['report:'+source.id]=b;
+  const keys=Object.keys(observer.belief);if(keys.length>128)delete observer.belief[keys[0]];
  }
  state.messages=state.messages.filter(m=>m.deliver>state.turn);
 }
